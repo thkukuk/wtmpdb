@@ -713,7 +713,7 @@ main_rotate (int argc, char **argv)
 {
   struct option const longopts[] = {
     {"file", required_argument, NULL, 'f'},
-    {"days", no_argument, NULL, 'd'},
+    {"days", required_argument, NULL, 'd'},
     {NULL, 0, NULL, '\0'}
   };
   char *error = NULL;
