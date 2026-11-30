@@ -352,6 +352,19 @@ vl_method_get_id(sd_varlink *link, sd_json_variant *parameters,
 
   log_msg(LOG_DEBUG, "ID for entry on tty '%s' requested", p.tty);
 
+  uid_t peer_uid;
+  r = sd_varlink_get_peer_uid(link, &peer_uid);
+  if (r < 0)
+    {
+      log_msg(LOG_ERR, "Failed to get peer UID: %s", strerror(-r));
+      return r;
+    }
+  if (peer_uid != 0)
+    {
+      log_msg(LOG_WARNING, "GetID: peer UID %i denied", peer_uid);
+      return sd_varlink_error(link, SD_VARLINK_ERROR_PERMISSION_DENIED, parameters);
+    }
+
   id = wtmpdb_get_id (_PATH_WTMPDB, p.tty, &error);
   if (id < 0 || error != NULL)
     {
