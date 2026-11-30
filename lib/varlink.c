@@ -152,7 +152,7 @@ varlink_login (int type, const char *user, uint64_t usec_login,
       return r;
     }
 
-  if (error_id && strlen(error_id) > 0)
+  if (!isempty(error_id))
     {
       if (error)
 	{
@@ -231,7 +231,7 @@ varlink_logout (int64_t id, uint64_t usec_logout, char **error)
       return r;
     }
 
-  if (error_id && strlen(error_id) > 0)
+  if (!isempty(error_id))
     {
       if (error)
 	{
@@ -301,7 +301,7 @@ varlink_get_id (const char *tty, char **error)
       return r;
     }
 
-  if (error_id && strlen(error_id) > 0)
+  if (!isempty(error_id))
     {
       if (error)
 	{
@@ -373,7 +373,7 @@ varlink_get_boottime (uint64_t *boottime, char **error)
       return r;
     }
 
-  if (error_id && strlen(error_id) > 0)
+  if (!isempty(error_id))
     {
       if (error)
 	{
@@ -461,7 +461,7 @@ varlink_rotate (const int days, char **backup_name, uint64_t *entries, char **er
       return r;
     }
 
-  if (error_id && strlen(error_id) > 0)
+  if (!isempty(error_id))
     {
       if (error)
 	{
@@ -557,7 +557,7 @@ varlink_read_all (int (*cb_func)(void *unused, int argc, char **argv,
       return r;
     }
 
-  if (error_id && strlen(error_id) > 0)
+  if (!isempty(error_id))
     {
       if (error)
 	{
@@ -633,11 +633,11 @@ varlink_read_all (int (*cb_func)(void *unused, int argc, char **argv,
       else
 	ret[4] = NULL;
       ret[5] = e.tty;
-      if (strlen(e.remote_host) > 0)
+      if (!isempty(e.remote_host))
 	ret[6] = e.remote_host;
       else
 	ret[6] = NULL;
-      if (strlen(e.service) > 0)
+      if (!isempty(e.service))
 	ret[7] = e.service;
       else
 	ret[7] = NULL;
