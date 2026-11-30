@@ -38,6 +38,8 @@
 #include <sys/stat.h>
 #include <utmp.h>
 
+#include "basics.h"
+
 enum utmp_type {
   UTMP_EMPTY = EMPTY,
   UTMP_RUN_LVL = RUN_LVL,
@@ -159,7 +161,7 @@ import_wtmp_file (const char *db_path,
   ssize_t file_sz;
   ssize_t entries;
   void *data;
-  int fd;
+  _cleanup_close_ int fd = -EBADF;
   int rc;
 
   fd = open (file, O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
@@ -175,14 +177,12 @@ import_wtmp_file (const char *db_path,
     {
       fprintf (stderr, "Could not stat '%s': %s\n",
 	      file, strerror (errno));
-      close (fd);
       return -1;
     }
 
   if (!S_ISREG (statbuf.st_mode))
     {
       fprintf (stderr, "'%s' is not a regular file\n", file);
-      close (fd);
       return -1;
     }
 
@@ -199,7 +199,6 @@ import_wtmp_file (const char *db_path,
   if (data == MAP_FAILED)
     {
       fprintf (stderr, "Could not map file to import: %s\n", strerror (errno));
-      close (fd);
       return -1;
     }
 
@@ -211,6 +210,5 @@ import_wtmp_file (const char *db_path,
     }
 
   munmap (data, file_sz);
-  close (fd);
   return rc;
 }
