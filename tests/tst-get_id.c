@@ -29,6 +29,7 @@
    Try to get the ID for an non-existing tty
 */
 
+#include <errno.h>
 #include <inttypes.h>
 #include <time.h>
 #include <stdio.h>
@@ -49,7 +50,7 @@ main(void)
   if (id == -14) /* SQLITE_CANTOPEN */
        return 77;
 
-  if (id == -2)
+  if (id == -ENODATA)
     {
        printf ("wtmpdb_get_id returned expected: %" PRId64 ", '%s'\n",
                id, error);

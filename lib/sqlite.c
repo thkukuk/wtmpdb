@@ -415,7 +415,7 @@ search_id(sqlite3 *db, const char *tty, char **error)
     id = sqlite3_column_int64(res, 0);
   else if (step == SQLITE_DONE)
     {
-      id = -ENOENT;
+      id = -ENODATA;
       if (error)
         if (asprintf(error, "Open entry for tty '%s' not found (search_id)", tty) < 0)
 	  {
@@ -425,7 +425,7 @@ search_id(sqlite3 *db, const char *tty, char **error)
     }
   else
     {
-      id = -ENOENT;
+      id = -ENODATA;
       if (error)
         if (asprintf(error, "Error searching open entry for tty '%s': %s",
 		     tty, sqlite3_errstr(step)) < 0)

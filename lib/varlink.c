@@ -311,7 +311,7 @@ varlink_get_id (const char *tty, char **error)
 	    *error = strdup(error_id);
 	}
       if (strcmp(error_id, "org.openSUSE.wtmpdb.NoEntryFound") == 0)
-	return -ENOENT;
+	return -ENODATA;
       else
 	return -EIO;
     }
@@ -383,7 +383,7 @@ varlink_get_boottime (uint64_t *boottime, char **error)
 	    *error = strdup(error_id);
 	}
       if (strcmp(error_id, "org.openSUSE.wtmpdb.NoEntryFound") == 0)
-	return -ENOENT;
+	return -ENODATA;
       else
 	return -EIO;
     }
