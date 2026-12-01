@@ -350,6 +350,35 @@ update_logout(sqlite3 *db, int64_t id, uint64_t usec_logout, char **error)
 }
 
 
+/* Reads the login timestamp for the given ID.
+   Returns 0 on success, < 0 on failure. */
+static int
+get_login_time(sqlite3 *db, int64_t id, uint64_t *usec_login)
+{
+  sqlite3_stmt *res;
+  char *sql = "SELECT Login FROM wtmp WHERE ID = ?";
+  int r = -1;
+
+  if (sqlite3_prepare_v2(db, sql, -1, &res, 0) != SQLITE_OK)
+    return -1;
+
+  if (sqlite3_bind_int64(res, 1, id) != SQLITE_OK)
+    {
+      sqlite3_finalize(res);
+      return -1;
+    }
+
+  if (sqlite3_step(res) == SQLITE_ROW)
+    {
+      *usec_login = sqlite3_column_int64(res, 0);
+      r = 0;
+    }
+
+  sqlite3_finalize(res);
+
+  return r;
+}
+
 /*
   Add logout timestamp to existingentry.
   logout timestamp is in usec.
@@ -366,6 +395,18 @@ sqlite_logout(const char *db_path, int64_t id, uint64_t usec_logout,
   r = open_database_rw(db_path, &db, error);
   if (r < 0)
     return r;
+
+  uint64_t usec_login;
+  if (get_login_time(db, id, &usec_login) == 0 && usec_logout < usec_login)
+    {
+      if (error)
+        if (asprintf(error, "Logout time is before login time for entry %lli",
+		     (long long int)id) < 0)
+          *error = strdup("sqlite_logout: Out of memory");
+
+      sqlite3_close(db);
+      return -1;
+    }
 
   r = update_logout(db, id, usec_logout, error);
 
