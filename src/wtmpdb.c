@@ -138,7 +138,7 @@ isipaddr (const char *string, int *addr_type,
 static inline time_t
 from_usec(uint64_t usecs)
 {
-  return (time_t) usecs / USEC_PER_SEC;
+  return (time_t) (usecs / USEC_PER_SEC);
 }
 
 static int
@@ -246,29 +246,51 @@ format_time (int fmt, char *dst, size_t dstlen, uint64_t time)
     case TIMEFMT_CTIME:
       {
 	time_t t = (time_t)time;
-	snprintf (dst, dstlen, "%s", ctime (&t));
-	dst[strlen (dst)-1] = '\0'; /* Remove trailing '\n' */
+	const char *str = ctime (&t);
+
+	if (str == NULL)
+	  {
+	    snprintf (dst, dstlen, "(unknown)");
+	    break;
+	  }
+
+	snprintf (dst, dstlen, "%s", str);
+	size_t l = strlen (dst);
+	if (l > 0)
+	  dst[l-1] = '\0'; /* Remove trailing '\n' */
 	break;
       }
     case TIMEFMT_SHORT:
       {
 	time_t t = (time_t)time;
 	struct tm *tm = localtime (&t);
-	strftime (dst, dstlen, "%a %b %e %H:%M", tm);
+
+	if (tm == NULL)
+	  snprintf (dst, dstlen, "(unknown)");
+	else
+	  strftime (dst, dstlen, "%a %b %e %H:%M", tm);
 	break;
       }
     case TIMEFMT_HHMM:
       {
 	time_t t = (time_t)time;
 	struct tm *tm = localtime (&t);
-	strftime (dst, dstlen, "%H:%M", tm);
+
+	if (tm == NULL)
+	  snprintf (dst, dstlen, "(unknown)");
+	else
+	  strftime (dst, dstlen, "%H:%M", tm);
 	break;
       }
     case TIMEFMT_ISO:
       {
 	time_t t = (time_t)time;
 	struct tm *tm = localtime (&t);
-	strftime (dst, dstlen, "%FT%T%z", tm); /* Same ISO8601 format original last command uses */
+
+	if (tm == NULL)
+	  snprintf (dst, dstlen, "(unknown)");
+	else
+	  strftime (dst, dstlen, "%FT%T%z", tm); /* Same ISO8601 format original last command uses */
 	break;
       }
     case TIMEFMT_NOTIME:
@@ -282,10 +304,19 @@ format_time (int fmt, char *dst, size_t dstlen, uint64_t time)
 static void
 calc_time_length(char *dst, size_t dstlen, uint64_t start, uint64_t stop)
 {
-  uint64_t secs = (stop - start)/USEC_PER_SEC;
-  int mins  = (secs / 60) % 60;
-  int hours = (secs / 3600) % 24;
-  uint64_t days  = secs / 86400;
+  uint64_t secs, days;
+  int mins, hours;
+
+  if (stop < start)
+    {
+      snprintf(dst, dstlen, "(INVALID)");
+      return;
+    }
+
+  secs = (stop - start)/USEC_PER_SEC;
+  mins  = (secs / 60) % 60;
+  hours = (secs / 3600) % 24;
+  days  = secs / 86400;
 
   if (days)
     snprintf (dst, dstlen, "(%" PRId64 "+%02d:%02d)", days, hours, mins);
@@ -333,6 +364,62 @@ remove_parentheses(const char *str)
   return buf;
 }
 
+/* Escape a string for use inside a JSON string literal. Database fields
+   (user, tty, host, service) originate from login sessions and must not
+   be trusted to be free of quotes or control characters. Caller must
+   free() the returned buffer. */
+static char *
+json_escape_string (const char *str)
+{
+  size_t len = strlen (str);
+  char *out = malloc (len * 6 + 1); /* worst case: every byte becomes \u00XX */
+
+  if (out == NULL)
+    {
+      fprintf (stderr, "Out of memory");
+      exit (EXIT_FAILURE);
+    }
+
+  char *dst = out;
+  for (size_t i = 0; i < len; i++)
+    {
+      unsigned char c = (unsigned char)str[i];
+
+      switch (c)
+	{
+	case '"':
+	  *dst++ = '\\'; *dst++ = '"';
+	  break;
+	case '\\':
+	  *dst++ = '\\'; *dst++ = '\\';
+	  break;
+	case '\n':
+	  *dst++ = '\\'; *dst++ = 'n';
+	  break;
+	case '\r':
+	  *dst++ = '\\'; *dst++ = 'r';
+	  break;
+	case '\t':
+	  *dst++ = '\\'; *dst++ = 't';
+	  break;
+	case '\b':
+	  *dst++ = '\\'; *dst++ = 'b';
+	  break;
+	case '\f':
+	  *dst++ = '\\'; *dst++ = 'f';
+	  break;
+	default:
+	  if (c < 0x20 || c == 0x7f)
+	    dst += sprintf (dst, "\\u%04x", c);
+	  else
+	    *dst++ = (char)c;
+	}
+    }
+  *dst = '\0';
+
+  return out;
+}
+
 static int first_entry = 1;
 static void
 print_line (const char *user, const char *tty, const char *host,
@@ -342,16 +429,26 @@ print_line (const char *user, const char *tty, const char *host,
 {
   if (jflag)
     {
+      char *juser = json_escape_string (user);
+      char *jtty = json_escape_string (tty);
+      char *jhost = nohostname ? NULL : json_escape_string (host);
+      char *jservice = (print_service && strlen (print_service) > 0) ?
+	json_escape_string (print_service) : NULL;
+
       if (first_entry)
 	first_entry = 0;
       else
 	printf (",\n");
-      printf ("     { \"user\": \"%s\",\n", user);
-      printf ("       \"tty\": \"%s\",\n", tty);
+      printf ("     { \"user\": \"%s\",\n", juser);
+      printf ("       \"tty\": \"%s\",\n", jtty);
       if (!nohostname)
-	printf ("       \"hostname\": \"%s\",\n", host);
-      if (print_service && strlen (print_service) > 0)
-	printf ("       \"service\": \"%s\",\n", print_service);
+	printf ("       \"hostname\": \"%s\",\n", jhost);
+      if (jservice)
+	printf ("       \"service\": \"%s\",\n", jservice);
+      free (juser);
+      free (jtty);
+      free (jhost);
+      free (jservice);
       printf ("       \"login\": \"%s\",\n", logintime);
       if (length[0] == ' ' || length[0] == '(')
 	{
