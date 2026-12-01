@@ -25,6 +25,7 @@
   POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include <errno.h>
 #include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,10 +92,11 @@ check_in_list (const char *service, const char *arg)
   return 0;
 }
 
-static char tty_buf[12];
+/* Linux virtual terminals are numbered 1-63 (MAX_NR_CONSOLES). */
+#define MAX_VTNR 63
 
 static const char *
-get_tty (pam_handle_t *pamh, int ctrl)
+get_tty (pam_handle_t *pamh, int ctrl, char *tty_buf, size_t tty_buf_len)
 {
   const void *void_str = NULL;
   const char *tty;
@@ -109,8 +111,13 @@ get_tty (pam_handle_t *pamh, int ctrl)
   /* if PAM_TTY is not set or an X11 $DISPLAY, try XDG_VTNR */
   if ((tty[0] == '\0' || strchr(tty, ':') != NULL) && (xdg_vtnr = pam_getenv (pamh, "XDG_VTNR")) != NULL)
     {
-      int xdg_vtnr_nr = atoi (xdg_vtnr);
-      if (xdg_vtnr_nr > 0 && snprintf (tty_buf, sizeof(tty_buf), "tty%d", xdg_vtnr_nr) < (int) sizeof(tty_buf))
+      char *endptr;
+
+      errno = 0;
+      long xdg_vtnr_nr = strtol (xdg_vtnr, &endptr, 10);
+      if (errno == 0 && endptr != xdg_vtnr && *endptr == '\0' &&
+          xdg_vtnr_nr > 0 && xdg_vtnr_nr <= MAX_VTNR &&
+          snprintf (tty_buf, tty_buf_len, "tty%ld", xdg_vtnr_nr) < (int) tty_buf_len)
         {
           tty = tty_buf;
           if (ctrl & WTMPDB_DEBUG)
@@ -220,6 +227,7 @@ pam_sm_open_session (pam_handle_t *pamh, int flags,
   const char *rhost;
   const char *service;
   char *error = NULL;
+  char tty_buf[16];
   int ctrl;
   int64_t id;
 
@@ -251,7 +259,7 @@ pam_sm_open_session (pam_handle_t *pamh, int flags,
   if (ctrl & WTMPDB_DEBUG)
     pam_syslog (pamh, LOG_DEBUG, "user=%s", user);
 
-  tty = get_tty (pamh, ctrl);
+  tty = get_tty (pamh, ctrl, tty_buf, sizeof(tty_buf));
 
   void_str = NULL;
   retval = pam_get_item (pamh, PAM_RHOST, &void_str);
@@ -302,9 +310,14 @@ pam_sm_open_session (pam_handle_t *pamh, int flags,
     pam_syslog (pamh, LOG_DEBUG, "id=%lld", (long long int)id);
 
   int64_t *idptr = calloc (1, sizeof(int64_t));
+  if (idptr == NULL)
+    {
+      pam_syslog (pamh, LOG_ERR, "Out of memory");
+      return PAM_BUF_ERR;
+    }
   *idptr = id;
 
-  pam_set_data(pamh, "ID", idptr, free_idptr);
+  pam_set_data(pamh, "pam_wtmpdb_session_id", idptr, free_idptr);
 
   return PAM_SUCCESS;
 }
@@ -325,7 +338,7 @@ pam_sm_close_session (pam_handle_t *pamh, int flags,
 
   clock_gettime (CLOCK_REALTIME, &ts);
 
-  if ((retval = pam_get_data (pamh, "ID", &voidptr)) != PAM_SUCCESS)
+  if ((retval = pam_get_data (pamh, "pam_wtmpdb_session_id", &voidptr)) != PAM_SUCCESS)
     {
       pam_syslog (pamh, LOG_ERR, "Cannot get ID from open session!");
       return retval;
