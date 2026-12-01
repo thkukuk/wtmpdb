@@ -61,12 +61,12 @@ enum utmp_type {
 static int
 import_utmp_records (const char *db_path,
 		     const struct utmp *utmp_data,
-		     int entries,
+		     ssize_t entries,
 		     char **error)
 {
   int64_t last_reboot_id = -1;
   int64_t *id_map;
-  int row = 0;
+  ssize_t row = 0;
   int ret = 0;
 
   id_map = calloc (entries, sizeof *id_map);
@@ -81,7 +81,7 @@ import_utmp_records (const char *db_path,
       const struct utmp *u = utmp_data + row;
       const struct utmp *v;
       int64_t id = -1;
-      int64_t usecs = USEC_PER_SEC * u->ut_tv.tv_sec + u->ut_tv.tv_usec;
+      int64_t usecs = (int64_t)u->ut_tv.tv_sec * (int64_t)USEC_PER_SEC + u->ut_tv.tv_usec;
       /* ut_user/ut_line/ut_host are fixed-size arrays which are not
 	 guaranteed to be NUL-terminated when full; copy them into
 	 bounded, NUL-terminated buffers before using them as C

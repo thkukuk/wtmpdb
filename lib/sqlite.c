@@ -28,6 +28,7 @@
 #include "config.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -267,6 +268,15 @@ sqlite_login(const char *db_path, int type, const char *user,
   int64_t id;
   int r;
 
+  if (usec_login > (uint64_t)INT64_MAX)
+    {
+      if (error)
+        if (asprintf(error, "sqlite_login: login timestamp %" PRIu64 " out of range", usec_login) < 0)
+          *error = strdup("sqlite_login: Out of memory");
+
+      return -1;
+    }
+
   r = open_database_rw(db_path, &db, error);
   if (r < 0)
     return r;
@@ -391,6 +401,15 @@ sqlite_logout(const char *db_path, int64_t id, uint64_t usec_logout,
 {
   sqlite3 *db;
   int r;
+
+  if (usec_logout > (uint64_t)INT64_MAX)
+    {
+      if (error)
+        if (asprintf(error, "sqlite_logout: logout timestamp %" PRIu64 " out of range", usec_logout) < 0)
+          *error = strdup("sqlite_logout: Out of memory");
+
+      return -1;
+    }
 
   r = open_database_rw(db_path, &db, error);
   if (r < 0)
@@ -591,7 +610,7 @@ sqlite_rotate(const char *db_path, const int days, char **wtmpdb_name,
   uint64_t counter = 0;
   struct timespec threshold;
   clock_gettime(CLOCK_REALTIME, &threshold);
-  threshold.tv_sec -= days * 86400;
+  threshold.tv_sec -= (time_t)days * 86400;
   struct tm *tm = localtime(&threshold.tv_sec);
   uint64_t login_t = wtmpdb_timespec2usec(threshold);
   char date[10];

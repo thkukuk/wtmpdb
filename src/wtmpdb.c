@@ -905,7 +905,10 @@ main_last (int argc, char **argv)
 	case '7':
 	case '8':
 	case '9':
-	  maxentries = maxentries * 10 + c - '0';
+	  if (maxentries > (ULONG_MAX - (unsigned long)(c - '0')) / 10)
+	    maxentries = ULONG_MAX;
+	  else
+	    maxentries = maxentries * 10 + (unsigned long)(c - '0');
 	  break;
 	case 'a':
 	  hostlast = 1;
