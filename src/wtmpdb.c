@@ -47,13 +47,13 @@
 
 #if HAVE_SYSTEMD
 #include <systemd/sd-bus.h>
-#define _cleanup_(f) __attribute__((cleanup(f)))
 #if WITH_WTMPDBD
 #include <systemd/sd-json.h>
 #include <systemd/sd-varlink.h>
 #endif
 #endif
 
+#include "basics.h"
 #include "import.h"
 #include "wtmpdb.h"
 
@@ -642,7 +642,7 @@ print_entry (void *unused __attribute__((__unused__)),
 	}
     }
 
-  char *print_service = NULL;
+  _cleanup_free_ char *print_service = NULL;
   if (noservice)
     print_service = strdup ("");
   else
@@ -738,8 +738,6 @@ print_entry (void *unused __attribute__((__unused__)),
   if ((!until || until >= from_usec(login_t)) &&
       (!since || since <= from_usec(login_t)))
     print_line (user, tty, host, print_service, times.login, times.logout, times.length);
-
-  free (print_service);
 
   currentry++;
 

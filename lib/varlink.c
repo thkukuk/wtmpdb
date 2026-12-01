@@ -617,37 +617,34 @@ varlink_read_all (int (*cb_func)(void *unused, int argc, char **argv,
 	  return r;
 	}
 
-      char *ret[8];
-      if (asprintf (&ret[0], "%" PRId64, e.id) < 0)
+      _cleanup_free_ char *id_str = NULL;
+      _cleanup_free_ char *type_str = NULL;
+      _cleanup_free_ char *login_str = NULL;
+      _cleanup_free_ char *logout_str = NULL;
+
+      if (asprintf (&id_str, "%" PRId64, e.id) < 0)
 	return -ENOMEM;
-      if (asprintf (&ret[1], "%i", e.type) < 0)
+      if (asprintf (&type_str, "%i", e.type) < 0)
 	return -ENOMEM;
-      ret[2] = e.user;
-      if (asprintf (&ret[3], "%" PRIu64, e.login) < 0)
+      if (asprintf (&login_str, "%" PRIu64, e.login) < 0)
 	return -ENOMEM;
       if (e.logout > 0)
 	{
-	  if (asprintf (&ret[4], "%" PRIu64, e.logout) < 0)
+	  if (asprintf (&logout_str, "%" PRIu64, e.logout) < 0)
 	    return -ENOMEM;
 	}
-      else
-	ret[4] = NULL;
+
+      char *ret[8];
+      ret[0] = id_str;
+      ret[1] = type_str;
+      ret[2] = e.user;
+      ret[3] = login_str;
+      ret[4] = logout_str;
       ret[5] = e.tty;
-      if (!isempty(e.remote_host))
-	ret[6] = e.remote_host;
-      else
-	ret[6] = NULL;
-      if (!isempty(e.service))
-	ret[7] = e.service;
-      else
-	ret[7] = NULL;
+      ret[6] = !isempty(e.remote_host) ? e.remote_host : NULL;
+      ret[7] = !isempty(e.service) ? e.service : NULL;
 
       cb_func(userdata, 8, ret, azColName); /* XXX Don't ignore return value */
-
-      free(ret[0]);
-      free(ret[1]);
-      free(ret[3]);
-      free(ret[4]);
     }
 
   return 0;
