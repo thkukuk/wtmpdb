@@ -41,7 +41,10 @@
 #define WTMPDB_QUIET        02  /* keep quiet about things */
 #define WTMPDB_SKIP         04  /* Skip if service is in skip list */
 
-static const char *wtmpdb_path = _PATH_WTMPDB;
+/* NULL means "use the library default", which tries the varlink
+   daemon first and only falls back to the sqlite file directly.
+   Only an explicit database= argument overrides this. */
+static const char *wtmpdb_path = NULL;
 
 /* From pam_inline.h
  *
@@ -300,8 +303,8 @@ pam_sm_open_session (pam_handle_t *pamh, int flags,
           free (error);
         }
       else
-        pam_syslog (pamh, LOG_ERR,
-		    "Unknown error writing to database %s", wtmpdb_path);
+        pam_syslog (pamh, LOG_ERR, "Unknown error writing to database %s",
+		    wtmpdb_path ? wtmpdb_path : "via varlink");
 
       return PAM_SYSTEM_ERR;
     }
@@ -359,7 +362,7 @@ pam_sm_close_session (pam_handle_t *pamh, int flags,
       else
         pam_syslog (pamh, LOG_ERR,
 		    "Unknown error writing logout time to database %s",
-		    wtmpdb_path);
+		    wtmpdb_path ? wtmpdb_path : "via varlink");
 
       return PAM_SYSTEM_ERR;
     }
