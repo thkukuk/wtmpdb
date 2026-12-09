@@ -1,3 +1,6 @@
+Version 0.81.0
+* pam_wtmpdb: Always try varlink first [bsc#1294091]
+
 Version 0.80.0
 * Many different bug fixes
 
